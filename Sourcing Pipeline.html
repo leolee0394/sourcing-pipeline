@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sourcing Pipeline</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap');
+
+  :root{
+    --ink:#1E2A1D;
+    --panel:#26331F;
+    --panel-2:#2E3D26;
+    --paper:#F2EEDF;
+    --paper-dim:#C9C4AC;
+    --gold:#C9A227;
+    --gold-dim:#8C7423;
+    --sprout:#8FAE66;
+    --rust:#B5573A;
+    --line: rgba(242,238,223,0.12);
+  }
+  *{box-sizing:border-box;}
+  html, body{ margin:0; padding:0; background:#1E2A1D; }
+  .board{
+    background:var(--ink);
+    color:var(--paper);
+    font-family:'IBM Plex Sans', sans-serif;
+    padding:28px;
+    border-radius:4px;
+    min-height:100vh;
+  }
+  .board-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-end;
+    border-bottom:1px solid var(--line);
+    padding-bottom:18px;
+    margin-bottom:20px;
+    flex-wrap:wrap;
+    gap:12px;
+  }
+  .board-title{
+    font-family:'Fraunces', serif;
+    font-weight:500;
+    font-size:28px;
+    letter-spacing:0.2px;
+  }
+  .board-title .accent{ color:var(--gold); font-style:italic; font-weight:500;}
+  .board-sub{
+    font-size:12px;
+    color:var(--paper-dim);
+    margin-top:4px;
+    letter-spacing:0.3px;
+    text-transform:uppercase;
+  }
+  .search-box{
+    margin-top:12px;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12px;
+    padding:8px 12px;
+    width:240px;
+    max-width:100%;
+    border-radius:3px;
+    border:1px solid var(--line);
+    background:var(--panel);
+    color:var(--paper);
+  }
+  .search-box::placeholder{ color:var(--paper-dim); }
+  .search-box:focus{
+    outline:none;
+    border-color:var(--gold-dim);
+  }
+
+  .stats-row{
+    display:flex;
+    gap:10px;
+    flex-wrap:wrap;
+  }
+  .stat-packet{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:3px;
+    padding:8px 12px;
+    min-width:74px;
+    text-align:center;
+    position:relative;
+  }
+  .stat-packet .n{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:20px;
+    font-weight:500;
+    color:var(--paper);
+  }
+  .stat-packet .l{
+    font-size:9px;
+    text-transform:uppercase;
+    letter-spacing:0.6px;
+    color:var(--paper-dim);
+    margin-top:2px;
+  }
+
+  .toolbar{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:14px;
+    flex-wrap:wrap;
+    gap:10px;
+  }
+  .filters{
+    display:flex;
+    gap:6px;
+    flex-wrap:wrap;
+  }
+  .filter-tab{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    padding:6px 11px;
+    border-radius:2px;
+    border:1px solid var(--line);
+    background:transparent;
+    color:var(--paper-dim);
+    cursor:pointer;
+    transition:all .15s ease;
+    text-transform:uppercase;
+    letter-spacing:0.4px;
+  }
+  .filter-tab:hover{ color:var(--paper); border-color:var(--paper-dim); }
+  .filter-tab.active{
+    background:var(--gold);
+    color:var(--ink);
+    border-color:var(--gold);
+    font-weight:600;
+  }
+
+  .btn{
+    font-family:'IBM Plex Sans', sans-serif;
+    font-size:12px;
+    font-weight:500;
+    padding:8px 14px;
+    border-radius:3px;
+    border:1px solid var(--sprout);
+    background:transparent;
+    color:var(--sprout);
+    cursor:pointer;
+    transition:all .15s ease;
+  }
+  .btn:hover{ background:var(--sprout); color:var(--ink); }
+  .btn.ghost{ border-color:var(--line); color:var(--paper-dim); }
+  .btn.ghost:hover{ background:var(--panel-2); color:var(--paper); }
+
+  .table-wrap{
+    overflow-x:auto;
+    border:1px solid var(--line);
+    border-radius:4px;
+  }
+  table{
+    width:100%;
+    border-collapse:collapse;
+    font-size:13px;
+    min-width:1380px;
+  }
+  thead th{
+    text-align:left;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:10px;
+    text-transform:uppercase;
+    letter-spacing:0.6px;
+    color:var(--paper-dim);
+    padding:10px 12px;
+    background:var(--panel);
+    border-bottom:1px solid var(--line);
+    white-space:nowrap;
+  }
+  tbody tr{
+    border-bottom:1px solid var(--line);
+    background:var(--panel-2);
+  }
+  tbody tr:nth-child(even){ background: #2A3823; }
+  tbody tr.stale{ box-shadow: inset 3px 0 0 var(--rust); }
+  td{
+    padding:9px 12px;
+    vertical-align:middle;
+  }
+  td[contenteditable="true"]{
+    outline:none;
+    min-width:60px;
+  }
+  td[contenteditable="true"]:focus{
+    background:rgba(201,162,39,0.08);
+    box-shadow: inset 0 0 0 1px var(--gold-dim);
+  }
+  .company-cell{
+    font-family:'Fraunces', serif;
+    font-weight:500;
+    font-size:14px;
+    color:var(--paper);
+    min-width:150px;
+  }
+  .sector-cell{ color: var(--paper-dim); min-width:120px;}
+  .notes-cell{ min-width:200px; color:var(--paper-dim); font-size:12px; }
+  .owner-cell, .source-cell{ min-width:90px; }
+  .date-cell{ font-family:'IBM Plex Mono', monospace; font-size:12px; min-width:95px; }
+  .next-cell{ min-width:150px; font-size:12px;}
+
+  select.stage-select{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    padding:4px 6px;
+    border-radius:2px;
+    border:1px solid var(--line);
+    background:var(--ink);
+    color:var(--paper);
+    cursor:pointer;
+  }
+
+  .growth{
+    display:flex;
+    align-items:center;
+    gap:3px;
+  }
+  .growth-dot{
+    width:7px; height:7px; border-radius:50%;
+    background: var(--line);
+  }
+  .growth-dot.filled{ background: var(--sprout); }
+  .growth-dot.passed{ background: var(--rust); }
+
+  select.priority-select{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    padding:3px 6px;
+    border-radius:2px;
+    border:1px solid var(--line);
+    background:transparent;
+    cursor:pointer;
+  }
+  .prio-High{ color:var(--rust); border-color:var(--rust) !important;}
+  .prio-Medium{ color:var(--gold); border-color:var(--gold-dim) !important;}
+  .prio-Low{ color:var(--paper-dim); }
+
+  .row-del{
+    background:none;border:none;color:var(--paper-dim);
+    cursor:pointer; font-size:14px; opacity:0.5;
+  }
+  .row-del:hover{ opacity:1; color:var(--rust); }
+
+  .footer-note{
+    margin-top:14px;
+    font-size:11px;
+    color:var(--paper-dim);
+    font-style:italic;
+    font-family:'Fraunces', serif;
+  }
+  .loading{ padding:40px; text-align:center; color:var(--paper-dim); font-family:'IBM Plex Mono', monospace; font-size:12px;}
+</style>
+</head>
+<body>
+
+<div class="board" id="board">
+  <div class="loading" id="loadingMsg">Loading pipeline…</div>
+</div>
+
+<script>
+(function(){
+
+const STAGES = ["Sourced","Screening","Meeting","Diligence","IC Memo","Invested","Passed"];
+const STAGE_GROWTH = {
+  "Sourced":1, "Screening":2, "Meeting":3, "Diligence":4, "IC Memo":5, "Invested":6, "Passed":0
+};
+const SOURCES = ["Referral","Inbound","Event","Thesis-driven","Cold outreach"];
+const PRIORITIES = ["High","Medium","Low"];
+const THEMES = ["Precision Nutrition","Intelligent Health","Food + Medicine"];
+const FUNDING_STAGES = ["Pre-seed","Seed","Series A","Series B+"];
+const STORAGE_KEY = "tmg-sourcing-pipeline-rows";
+
+const seedRows = [
+  // Category A — Crop science, genetics & molecular breeding -> Food + Medicine
+  {id:"r1", company:"Rainbow Crops", sector:"Crop genetics & breeding", theme:"Food + Medicine", funding:"Seed", stage:"Diligence", source:"Thesis-driven", owner:"", lastActivity:"2026-07-28", nextAction:"Review data room materials", priority:"Medium", notes:""},
+  {id:"r2", company:"ClimateCorp", sector:"Climate-adaptive ag genetics", theme:"Food + Medicine", funding:"Pre-seed", stage:"Sourced", source:"Thesis-driven", owner:"", lastActivity:"2026-08-01", nextAction:"Initial screen against thesis fit", priority:"Medium", notes:""},
+  {id:"r3", company:"Quercus Biosolutions", sector:"Crop biosolutions", theme:"Food + Medicine", funding:"Seed", stage:"Meeting", source:"Thesis-driven", owner:"", lastActivity:"2026-07-25", nextAction:"Schedule founder follow-up", priority:"Medium", notes:""},
+  {id:"r4", company:"Upstream Biotechnology", sector:"Molecular crop breeding", theme:"Food + Medicine", funding:"Seed", stage:"Sourced", source:"Thesis-driven", owner:"", lastActivity:"2026-08-01", nextAction:"Initial screen against thesis fit", priority:"Medium", notes:""},
+  {id:"r5", company:"Wild Bioscience", sector:"Crop trait engineering", theme:"Food + Medicine", funding:"Seed", stage:"Screening", source:"Thesis-driven", owner:"", lastActivity:"2026-07-30", nextAction:"Complete first screen", priority:"Medium", notes:""},
+
+  // Category B — Soil biology & organic biological inputs -> Food + Medicine
+  {id:"r6", company:"CryoBio", sector:"Soil biology inputs", theme:"Food + Medicine", funding:"Pre-seed", stage:"Sourced", source:"Thesis-driven", owner:"", lastActivity:"2026-08-01", nextAction:"Initial screen against thesis fit", priority:"Low", notes:""},
+  {id:"r7", company:"Pheronym", sector:"Biological pest control", theme:"Food + Medicine", funding:"Seed", stage:"Screening", source:"Thesis-driven", owner:"", lastActivity:"2026-07-29", nextAction:"Complete first screen", priority:"Medium", notes:""},
+  {id:"r8", company:"Amphi Bio", sector:"Organic biological inputs", theme:"Food + Medicine", funding:"Pre-seed", stage:"Sourced", source:"Thesis-driven", owner:"", lastActivity:"2026-08-01", nextAction:"Initial screen against thesis fit", priority:"Low", notes:""},
+  {id:"r9", company:"Liva Bio Protection Technology", sector:"Crop protection biologicals", theme:"Food + Medicine", funding:"Pre-seed", stage:"Sourced", source:"Thesis-driven", owner:"", lastActivity:"2026-08-01", nextAction:"Initial screen against thesis fit", priority:"Low", notes:""},
+
+  // Category C — Plant intelligence & decision infrastructure -> Intelligent Health
+  {id:"r10", company:"Sensie", sector:"Plant sensing & decision infra", theme:"Intelligent Health", funding:"Pre-seed", stage:"Meeting", source:"Thesis-driven", owner:"", lastActivity:"2026-07-26", nextAction:"Schedule founder follow-up", priority:"Medium", notes:""},
+  {id:"r11", company:"C-Crop", sector:"Ag decision infrastructure", theme:"Intelligent Health", funding:"Pre-seed", stage:"Sourced", source:"Thesis-driven", owner:"", lastActivity:"2026-08-01", nextAction:"Initial screen against thesis fit", priority:"Medium", notes:""},
+  {id:"r12", company:"agRE.tech", sector:"Plant intelligence platform", theme:"Intelligent Health", funding:"Pre-seed", stage:"Sourced", source:"Thesis-driven", owner:"", lastActivity:"2026-08-01", nextAction:"Initial screen against thesis fit", priority:"Medium", notes:""},
+
+  // Category D — Precision food, ingredients & bio-upcycling -> Precision Nutrition
+  {id:"r13", company:"BOB Foodtech", sector:"Precision food ingredients", theme:"Precision Nutrition", funding:"Pre-seed", stage:"Sourced", source:"Thesis-driven", owner:"", lastActivity:"2026-08-01", nextAction:"Initial screen against thesis fit", priority:"Medium", notes:""},
+  {id:"r14", company:"Algmighty", sector:"Algae-based ingredients", theme:"Precision Nutrition", funding:"Pre-seed", stage:"Diligence", source:"Thesis-driven", owner:"", lastActivity:"2026-07-27", nextAction:"Review data room materials", priority:"Medium", notes:""},
+  {id:"r15", company:"Bean Possible", sector:"Bean-based alt-protein & bio-upcycling", theme:"Precision Nutrition", funding:"Pre-seed", stage:"IC Memo", source:"Thesis-driven", owner:"", lastActivity:"2026-07-31", nextAction:"Finalize memo for partner review", priority:"High", notes:"Closest fit to alt-protein within this batch — bean-derived protein ingredient play."},
+];
+
+let rows = [];
+let activeFilter = "All";
+let activeTheme = "All";
+let searchTerm = "";
+
+function loadRows(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    rows = raw ? JSON.parse(raw) : seedRows;
+  }catch(e){
+    console.error("Pipeline: could not read local storage, using example rows —", e);
+    rows = seedRows;
+  }
+  render();
+}
+
+function saveRows(){
+  try{
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(rows));
+  }catch(e){
+    console.error("Pipeline: could not save to local storage —", e);
+  }
+}
+
+function daysSince(dateStr){
+  if(!dateStr) return 9999;
+  const d = new Date(dateStr);
+  if(isNaN(d)) return 9999;
+  const diff = (Date.now() - d.getTime()) / (1000*60*60*24);
+  return Math.floor(diff);
+}
+
+function growthDots(stage){
+  let html = '<div class="growth">';
+  for(let i=1;i<=6;i++){
+    let cls = "growth-dot";
+    if(stage === "Passed"){
+      cls += (i<=1) ? " passed" : "";
+    } else if(i <= STAGE_GROWTH[stage]) {
+      cls += " filled";
+    }
+    html += `<div class="${cls}"></div>`;
+  }
+  html += '</div>';
+  return html;
+}
+
+function render(){
+  const board = document.getElementById("board");
+
+  const counts = {};
+  STAGES.forEach(s => counts[s] = 0);
+  rows.forEach(r => { if(counts[r.stage]!==undefined) counts[r.stage]++; });
+
+  const themeCounts = {};
+  THEMES.forEach(t => themeCounts[t] = 0);
+  rows.forEach(r => { if(themeCounts[r.theme]!==undefined) themeCounts[r.theme]++; });
+
+  let visibleRows = activeFilter === "All" ? rows : rows.filter(r => r.stage === activeFilter);
+  visibleRows = activeTheme === "All" ? visibleRows : visibleRows.filter(r => r.theme === activeTheme);
+  if(searchTerm.trim() !== ""){
+    const q = searchTerm.trim().toLowerCase();
+    visibleRows = visibleRows.filter(r =>
+      r.company.toLowerCase().includes(q) ||
+      r.sector.toLowerCase().includes(q) ||
+      r.notes.toLowerCase().includes(q)
+    );
+  }
+  const staleCutoff = 14;
+
+  let html = `
+    <div class="board-header">
+      <div>
+        <div class="board-title">Sourcing <span class="accent">Pipeline</span></div>
+        <div class="board-sub">TMG deal pipeline · seed to harvest</div>
+        <input type="text" id="searchBox" class="search-box" placeholder="Search company, sector, notes…" value="${searchTerm.replace(/"/g,'&quot;')}" />
+      </div>
+      <div class="stats-row">
+        ${STAGES.map(s => `
+          <div class="stat-packet">
+            <div class="n">${counts[s]}</div>
+            <div class="l">${s}</div>
+          </div>
+        `).join("")}
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <div class="filters">
+        <span style="font-family:'IBM Plex Mono',monospace; font-size:9px; color:var(--paper-dim); text-transform:uppercase; letter-spacing:0.5px; align-self:center; margin-right:2px;">Stage:</span>
+        <button class="filter-tab ${activeFilter==='All'?'active':''}" data-filter="All">All</button>
+        ${STAGES.map(s => `<button class="filter-tab ${activeFilter===s?'active':''}" data-filter="${s}">${s}</button>`).join("")}
+      </div>
+    </div>
+    <div class="toolbar">
+      <div class="filters">
+        <span style="font-family:'IBM Plex Mono',monospace; font-size:9px; color:var(--paper-dim); text-transform:uppercase; letter-spacing:0.5px; align-self:center; margin-right:2px;">Theme:</span>
+        <button class="filter-tab theme-tab ${activeTheme==='All'?'active':''}" data-theme="All">All (${rows.length})</button>
+        ${THEMES.map(t => `<button class="filter-tab theme-tab ${activeTheme===t?'active':''}" data-theme="${t}">${t} (${themeCounts[t]})</button>`).join("")}
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button class="btn ghost" id="resetBtn">Reset to example rows</button>
+        <button class="btn" id="addRowBtn">+ Add deal</button>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Company</th>
+            <th>Sector</th>
+            <th>Theme</th>
+            <th>Funding Stage</th>
+            <th>Stage</th>
+            <th>Growth</th>
+            <th>Source</th>
+            <th>Owner</th>
+            <th>Last Activity</th>
+            <th>Next Action</th>
+            <th>Priority</th>
+            <th>Notes</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          ${visibleRows.map(r => {
+            const stale = daysSince(r.lastActivity) >= staleCutoff && r.stage !== "Invested" && r.stage !== "Passed";
+            return `
+            <tr data-id="${r.id}" class="${stale ? 'stale' : ''}">
+              <td class="company-cell" contenteditable="true" data-field="company">${r.company}</td>
+              <td class="sector-cell" contenteditable="true" data-field="sector">${r.sector}</td>
+              <td>
+                <select class="stage-select" data-field="theme">
+                  ${THEMES.map(t => `<option value="${t}" ${t===r.theme?'selected':''}>${t}</option>`).join("")}
+                </select>
+              </td>
+              <td>
+                <select class="stage-select" data-field="funding">
+                  ${FUNDING_STAGES.map(f => `<option value="${f}" ${f===r.funding?'selected':''}>${f}</option>`).join("")}
+                </select>
+              </td>
+              <td>
+                <select class="stage-select" data-field="stage">
+                  ${STAGES.map(s => `<option value="${s}" ${s===r.stage?'selected':''}>${s}</option>`).join("")}
+                </select>
+              </td>
+              <td>${growthDots(r.stage)}</td>
+              <td class="source-cell">
+                <select class="stage-select" data-field="source">
+                  ${SOURCES.map(s => `<option value="${s}" ${s===r.source?'selected':''}>${s}</option>`).join("")}
+                </select>
+              </td>
+              <td class="owner-cell" contenteditable="true" data-field="owner">${r.owner || ''}</td>
+              <td class="date-cell" contenteditable="true" data-field="lastActivity" title="Format: YYYY-MM-DD">${r.lastActivity}${stale ? ' <span style="color:var(--rust)">●</span>' : ''}</td>
+              <td class="next-cell" contenteditable="true" data-field="nextAction">${r.nextAction}</td>
+              <td>
+                <select class="priority-select prio-${r.priority}" data-field="priority">
+                  ${PRIORITIES.map(p => `<option value="${p}" ${p===r.priority?'selected':''}>${p}</option>`).join("")}
+                </select>
+              </td>
+              <td class="notes-cell" contenteditable="true" data-field="notes">${r.notes}</td>
+              <td><button class="row-del" data-del="${r.id}" title="Remove row">✕</button></td>
+            </tr>
+          `}).join("")}
+        </tbody>
+      </table>
+    </div>
+    <div class="footer-note">● red flag = no activity logged in 14+ days · dots trace stage from sourced to harvested · edit any cell directly</div>
+  `;
+
+  board.innerHTML = html;
+  attachHandlers();
+}
+
+function attachHandlers(){
+  const searchBox = document.getElementById("searchBox");
+  if(searchBox){
+    searchBox.addEventListener("input", ()=>{
+      searchTerm = searchBox.value;
+      render();
+    });
+    if(searchTerm !== ""){
+      searchBox.focus();
+      const len = searchBox.value.length;
+      searchBox.setSelectionRange(len, len);
+    }
+  }
+
+  document.querySelectorAll(".filter-tab:not(.theme-tab)").forEach(btn=>{
+    btn.addEventListener("click", ()=>{
+      activeFilter = btn.dataset.filter;
+      render();
+    });
+  });
+
+  document.querySelectorAll(".theme-tab").forEach(btn=>{
+    btn.addEventListener("click", ()=>{
+      activeTheme = btn.dataset.theme;
+      render();
+    });
+  });
+
+  document.getElementById("addRowBtn").addEventListener("click", ()=>{
+    const newRow = {
+      id: "r" + Date.now(),
+      company: "New company",
+      sector: "",
+      theme: "Food + Medicine",
+      funding: "Pre-seed",
+      stage: "Sourced",
+      source: "Referral",
+      owner: "",
+      lastActivity: new Date().toISOString().slice(0,10),
+      nextAction: "",
+      priority: "Medium",
+      notes: ""
+    };
+    rows.push(newRow);
+    saveRows();
+    render();
+  });
+
+  document.getElementById("resetBtn").addEventListener("click", ()=>{
+    rows = JSON.parse(JSON.stringify(seedRows));
+    saveRows();
+    render();
+  });
+
+  document.querySelectorAll("[data-del]").forEach(btn=>{
+    btn.addEventListener("click", ()=>{
+      const id = btn.dataset.del;
+      rows = rows.filter(r => r.id !== id);
+      saveRows();
+      render();
+    });
+  });
+
+  document.querySelectorAll("[contenteditable='true']").forEach(cell=>{
+    cell.addEventListener("blur", ()=>{
+      const tr = cell.closest("tr");
+      const id = tr.dataset.id;
+      const field = cell.dataset.field;
+      const row = rows.find(r => r.id === id);
+      if(row){
+        row[field] = cell.innerText.replace(/●/g,"").trim();
+        saveRows();
+        if(field === "lastActivity"){ render(); }
+      }
+    });
+  });
+
+  document.querySelectorAll("select[data-field]").forEach(sel=>{
+    sel.addEventListener("change", ()=>{
+      const tr = sel.closest("tr");
+      const id = tr.dataset.id;
+      const field = sel.dataset.field;
+      const row = rows.find(r => r.id === id);
+      if(row){
+        row[field] = sel.value;
+        saveRows();
+        render();
+      }
+    });
+  });
+}
+
+loadRows();
+})();
+</script>
+</body>
+</html>
